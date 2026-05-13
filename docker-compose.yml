@@ -1,5 +1,5 @@
 # --- Dokploy (https://dokploy.com) ---
-# 1) Create a Compose app from this Git repo; set Compose path to: docker-compose.yaml
+# 1) Create a Compose app from this Git repo; Compose path default ./docker-compose.yml works as-is.
 # 2) In Environment, add the same variables as in .env.example (Dokploy writes a .env for ${...} interpolation).
 # 3) In Domains, add your hostname and select the orangehrm service, container port 80 (Traefik terminates TLS).
 #    Only `expose` is used here (no host port publish) so the app is not reachable from the host except via Traefik.
@@ -7,7 +7,7 @@
 # Do not set container_name on services (Dokploy needs generated names for logs and metrics).
 #
 # --- Local development (bind mounts + fixed host ports) ---
-#   docker compose -f docker-compose.yaml -f docker-compose.local.yaml up -d
+#   docker compose -f docker-compose.yml -f docker-compose.local.yaml up -d
 #
 # Requires a project `.env` (or env vars) for secrets — see .env.example
 

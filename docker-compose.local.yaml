@@ -1,5 +1,5 @@
 # Optional overlay for working on your laptop with Docker Desktop.
-# Usage: docker compose -f docker-compose.yaml -f docker-compose.local.yaml up -d
+# Usage: docker compose -f docker-compose.yml -f docker-compose.local.yaml up -d
 #
 # Binds HTTP/HTTPS to 127.0.0.1 by default. Only set HTTP_BIND/HTTPS_BIND to 0.0.0.0 on trusted networks.
 
