@@ -1,4 +1,4 @@
-## OrangeHRM on Dokploy
+## OrangeHRM 
 
 This repo contains a hardened Docker Compose setup for running OrangeHRM behind Dokploy and Traefik, plus an optional local‑development overlay.
 
@@ -91,3 +91,4 @@ Use this only on trusted machines; in production prefer named volumes and Dokplo
   ```
 
 - For persistent installer issues, check `src/log/installer.log` inside the `orangehrm` container.
+<img width="1380" height="1548" alt="orangehrm" src="https://github.com/user-attachments/assets/371ffe89-d3e7-4f45-aea8-dc1f9da77959" />
