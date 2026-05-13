@@ -1,87 +1,93 @@
 ## OrangeHRM on Dokploy
 
-Hardened Docker Compose setup for OrangeHRM behind Dokploy + Traefik, with optional local dev overlay.
+This repo contains a hardened Docker Compose setup for running OrangeHRM behind Dokploy and Traefik, plus an optional local‑development overlay.
 
-### Stack
+### Stack overview
 
 - **App**: `orangehrm/orangehrm` (Apache + PHP)
-- **Database**: `mariadb` (11.x)
-- **Proxy**: Dokploy + Traefik
+- **Database**: `mariadb` (11.x by default; consider pinning to a specific 10.11/11.x tag for production)
+- **Reverse proxy / HTTPS**: handled by Dokploy + Traefik
 
 ### Files
 
-- `docker-compose.yml` – main Dokploy compose file
-- `docker-compose.local.yaml` – local Docker Desktop overlay
-- `.env.example` – env template
-- `.env` – real secrets (git-ignored)
+- `docker-compose.yml` – main Dokploy compose file (named as Dokploy expects)
+- `docker-compose.local.yaml` – optional overlay for local Docker Desktop
+- `.env.example` – template for required environment variables
+- `.env` – your real secrets (git‑ignored)
 
-### 1. Configure env
+### 1. Configure environment
+
+Copy the example file and edit values:
 
 ```bash
 cp .env.example .env
 ```
 
-Required vars:
+Set at minimum:
 
-- `MYSQL_ROOT_PASSWORD`
-- `ORANGEHRM_DATABASE_USER`
-- `ORANGEHRM_DATABASE_PASSWORD`
-- `ORANGEHRM_DATABASE_NAME`
+- `MYSQL_ROOT_PASSWORD` – strong root password (admin only)
+- `ORANGEHRM_DATABASE_USER` – e.g. `orangehrmadmin`
+- `ORANGEHRM_DATABASE_PASSWORD` – strong app password (different from root)
+- `ORANGEHRM_DATABASE_NAME` – e.g. `orangehrmprod`
 
-Never commit `.env`.
+Never commit `.env` – only `.env.example` belongs in git.
 
 ### 2. Deploy on Dokploy
 
-1. Create a **Docker Compose** app in Dokploy, point at this repo.
-2. Compose path: `./docker-compose.yml`.
-3. Add env vars from `.env.example` in Dokploy's **Environment** tab.
-4. Attach your domain to service `orangehrm` on port `80`.
-5. Keep **Isolated deployments** enabled.
-6. Deploy and wait for both containers to become healthy.
+1. Create a **Docker Compose** app in Dokploy.
+2. Point the code source at this Git repository.
+3. Use default compose path: `./docker-compose.yml`.
+4. In **Environment**, add the same variables as in `.env.example` (Dokploy writes them to `.env` for `${VAR}` substitution).
+5. In **Domains**, attach your hostname (for example `internship.ourtelekom.com.sb`) to:
+   - **Service**: `orangehrm`
+   - **Port**: `80`
+6. Keep **Isolated deployments** enabled so Traefik and this stack share a private network.
+7. Deploy the app and wait for both `mariadb` and `orangehrm` containers to become healthy.
 
-Visit your domain and run the OrangeHRM installer:
+Then visit your domain (for example `https://internship.ourtelekom.com.sb`) and follow the OrangeHRM installer, using:
 
-| Field | Value |
-|---|---|
-| Database host | `mariadb` |
-| Port | `3306` |
-| Database name | `$ORANGEHRM_DATABASE_NAME` |
-| Privileged user | `$ORANGEHRM_DATABASE_USER` |
-| Privileged password | `$ORANGEHRM_DATABASE_PASSWORD` |
+- Database host: `mariadb`
+- Port: `3306`
+- Database name: value of `ORANGEHRM_DATABASE_NAME`
+- Privileged user: value of `ORANGEHRM_DATABASE_USER`
+- Privileged password: value of `ORANGEHRM_DATABASE_PASSWORD`
 
-Choose **Existing database** if the container already created it.
+Choose **Existing database** if the database has already been created by the MariaDB container.
 
-### 3. Local dev (optional)
+### 3. Local development (optional)
+
+For local Docker Desktop you can also use bind mounts and host ports:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.local.yaml up -d
 ```
 
-Binds HTTP/HTTPS to `127.0.0.1:8200` / `127.0.0.1:443` (configurable via `HTTP_*` / `HTTPS_*` in `.env`). Mounts `./orange` and `./db_orange` for app and DB data.
+This:
 
-### 4. Security
+- Binds HTTP/HTTPS to `127.0.0.1:8200` and `127.0.0.1:443` by default (configurable via `HTTP_*` / `HTTPS_*` in `.env`)
+- Mounts:
+  - `./orange` → OrangeHRM application data
+  - `./db_orange` → MariaDB data
 
-- Keep secrets in `.env` or Dokploy, never in git.
-- DB connects as app user, not `root`.
-- MariaDB is not exposed on any host port.
-- `no-new-privileges` enabled on all services.
-- Pin image tags for production.
-- Backup `mariadb_data` via Dokploy volume backup.
+Use this only on trusted machines; in production prefer named volumes and Dokploy backups.
 
-### 5. Troubleshooting
+### 4. Security and best practices
 
-- **"Database already exists"** → use **Existing database** option.
-- **"Access denied"** → verify env vars match and test connectivity:
+- **Secrets**: keep all real passwords in `.env` or Dokploy Environment, never in compose YAML or git.
+- **DB user**: OrangeHRM connects as the dedicated app user, not `root`.
+- **Network**: MariaDB is not exposed on any host port; it is only reachable from the `orangehrm` service.
+- **Hardening**:
+  - `no-new-privileges` is enabled on both services.
+  - For production, pin specific image tags instead of `latest` once you decide which versions to run.
+- **Backups**: use Dokploy’s volume‑backup feature against the `mariadb_data` named volume.
+
+### 5. Troubleshooting notes
+
+- If the installer complains **“Database already exists”**, use the **Existing database** option instead of **New database**.
+- If it reports **“Access denied for Privileged Database User”**, ensure Dokploy’s env values match what you type in the installer and that the MariaDB user can connect:
+
   ```bash
   mariadb -u "$ORANGEHRM_DATABASE_USER" -p"$ORANGEHRM_DATABASE_PASSWORD" "$ORANGEHRM_DATABASE_NAME" -e "SELECT 1;"
   ```
-- Check `src/log/installer.log` inside the container for persistent issues.
 
-### Installer screenshot
-
-![OrangeHRM Starter installer progress](./assets/orangehrm-installer-screenshot.png)
-
-### OrangeHRM Logo
-
-![OrangeHRM Logo](./orangehrm.png)
-
+- For persistent installer issues, check `src/log/installer.log` inside the `orangehrm` container.
