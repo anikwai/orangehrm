@@ -1,0 +1,74 @@
+# --- Dokploy (https://dokploy.com) ---
+# 1) Create a Compose app from this Git repo; set Compose path to: docker-compose.yaml
+# 2) In Environment, add the same variables as in .env.example (Dokploy writes a .env for ${...} interpolation).
+# 3) In Domains, add your hostname and select the orangehrm service, container port 80 (Traefik terminates TLS).
+#    Only `expose` is used here (no host port publish) so the app is not reachable from the host except via Traefik.
+# 4) Keep "Isolated deployments" on (default) so Traefik and this stack share a private network.
+# Do not set container_name on services (Dokploy needs generated names for logs and metrics).
+#
+# --- Local development (bind mounts + fixed host ports) ---
+#   docker compose -f docker-compose.yaml -f docker-compose.local.yaml up -d
+#
+# Requires a project `.env` (or env vars) for secrets — see .env.example
+
+services:
+  orangehrm:
+    # Pin a tag (not :latest) in production once you confirm the image version — see https://hub.docker.com/r/orangehrm/orangehrm/tags
+    image: orangehrm/orangehrm:latest
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    # Expose HTTP to other containers (Traefik); does not publish to the host. Local overlay adds ports.
+    expose:
+      - "80"
+    environment:
+      ORANGEHRM_DATABASE_HOST: mariadb
+      ORANGEHRM_DATABASE_USER: ${ORANGEHRM_DATABASE_USER:?Set ORANGEHRM_DATABASE_USER in .env}
+      ORANGEHRM_DATABASE_PASSWORD: ${ORANGEHRM_DATABASE_PASSWORD:?Set ORANGEHRM_DATABASE_PASSWORD in .env}
+      ORANGEHRM_DATABASE_NAME: ${ORANGEHRM_DATABASE_NAME:-orangehrm}
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    volumes:
+      - orangehrm_data:/orangehrm
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - orangehrm_net
+
+  mariadb:
+    image: mariadb:11.0
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${ORANGEHRM_DATABASE_NAME:-orangehrm}
+      MYSQL_USER: ${ORANGEHRM_DATABASE_USER:?Set ORANGEHRM_DATABASE_USER in .env}
+      MYSQL_PASSWORD: ${ORANGEHRM_DATABASE_PASSWORD:?Set ORANGEHRM_DATABASE_PASSWORD in .env}
+      MYSQL_CHARSET: utf8mb4
+      MYSQL_COLLATION: utf8mb4_unicode_ci
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "healthcheck.sh",
+          "--connect",
+          "--innodb_initialized",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - orangehrm_net
+
+networks:
+  orangehrm_net:
+    driver: bridge
+
+volumes:
+  orangehrm_data:
+  mariadb_data:

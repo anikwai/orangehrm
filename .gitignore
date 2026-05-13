@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+
+# Local bind-mount data (docker-compose.local.yaml)
+orange/
+db_orange/
